@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartRoadDX — Dashboard</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #14171a;
+    --panel: #1e2226;
+    --panel-border: #2b3035;
+    --text: #e7eaed;
+    --text-muted: #8d96a0;
+    --lane: #f4c430;
+    --healthy: #33c9a7;
+    --medium: #f0b429;
+    --high: #f2703d;
+    --critical: #e5484d;
+
+    --font-display: 'Oswald', 'Arial Narrow', sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .lane-divider {
+    height: 3px;
+    width: 100%;
+    background-image: repeating-linear-gradient(
+      90deg, var(--lane) 0 24px, transparent 24px 44px
+    );
+    opacity: 0.85;
+  }
+
+  header {
+    padding: 20px 24px 16px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  header .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 1.6rem;
+    margin: 0;
+  }
+
+  header .tagline {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .status .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--medium);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1px;
+    background: var(--panel-border);
+    margin: 16px 24px;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .stat {
+    background: var(--panel);
+    padding: 14px 16px;
+  }
+
+  .stat .label {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
+
+  .stat .value {
+    font-family: var(--font-mono);
+    font-size: 1.4rem;
+    margin-top: 4px;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 16px;
+    padding: 0 24px 24px;
+  }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--panel-border);
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  #map {
+    height: 420px;
+    width: 100%;
+    background: #10131a;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+
+  thead th {
+    text-align: left;
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--panel-border);
+  }
+
+  tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--panel-border);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+  .rhs-bar-track {
+    width: 70px;
+    height: 6px;
+    background: #2b3035;
+    border-radius: 4px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  .rhs-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .tag-low { background: rgba(51,201,167,0.15); color: var(--healthy); }
+  .tag-medium { background: rgba(240,180,41,0.15); color: var(--medium); }
+  .tag-high { background: rgba(242,112,61,0.15); color: var(--high); }
+  .tag-emergency { background: rgba(229,72,77,0.15); color: var(--critical); }
+
+  footer {
+    padding: 12px 24px 24px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+  }
+
+  .thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    object-fit: cover;
+    display: block;
+    cursor: pointer;
+    border: 1px solid var(--panel-border);
+  }
+
+  .thumb-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    background: #171a1e;
+    cursor: default;
+    font-family: var(--font-mono);
+  }
+
+  #imageModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,12,14,0.88);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    cursor: zoom-out;
+  }
+
+  #imageModal.open { display: flex; }
+
+  #imageModal img {
+    max-width: min(90vw, 800px);
+    max-height: 85vh;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>SmartRoadDX</h1>
+    <span class="tagline">Road Digital Health &amp; Maintenance Priority</span>
+  </div>
+  <div class="status">
+    <span class="dot" id="connectionDot"></span>
+    <span id="connectionText">USING SAMPLE DATA — FIREBASE NOT CONNECTED</span>
+  </div>
+</header>
+
+<div class="lane-divider"></div>
+
+<div class="stats" id="statsRow"></div>
+
+<main>
+  <section class="panel">
+    <div class="panel-head">Map — Flagged Segments</div>
+    <div id="map"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">Road Segments</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Photo</th>
+          <th>Location</th>
+          <th>Defect</th>
+          <th>RHS</th>
+          <th>MPI</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </section>
+</main>
+
+<footer>
+  Schema per work plan: timestamp · gps · imu · tof · image_url · defect_type · rhs · mpi
+</footer>
+
+<div id="imageModal" onclick="closeImageModal()">
+  <img id="imageModalImg" src="" alt="Defect photo">
+</div>
+
+<script>
+  const roadData = [
+    { id: 1, lat: 28.6139, lng: 77.2090, defect_type: "Pothole",       rhs: 32, mpi: "Emergency", timestamp: "2026-08-20 09:14", image_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Pothole_in_Vilnius%2C_2011.JPG/320px-Pothole_in_Vilnius%2C_2011.JPG" },
+    { id: 2, lat: 28.6169, lng: 77.2120, defect_type: "Crack",         rhs: 68, mpi: "Medium",    timestamp: "2026-08-20 09:22" },
+    { id: 3, lat: 28.6105, lng: 77.2050, defect_type: "Speed Breaker", rhs: 94, mpi: "Low",        timestamp: "2026-08-20 09:31" },
+    { id: 4, lat: 28.6188, lng: 77.2005, defect_type: "Pothole",       rhs: 51, mpi: "High",       timestamp: "2026-08-20 09:40" },
+  ];
+
+  function mpiClass(mpi) {
+    return { Low: "tag-low", Medium: "tag-medium", High: "tag-high", Emergency: "tag-emergency" }[mpi] || "tag-low";
+  }
+
+  function rhsColor(rhs) {
+    if (rhs >= 80) return "#33c9a7";
+    if (rhs >= 50) return "#f0b429";
+    if (rhs >= 35) return "#f2703d";
+    return "#e5484d";
+  }
+
+  function renderStats(data) {
+    const total = data.length;
+    const emergency = data.filter(d => d.mpi === "Emergency").length;
+    const avgRhs = Math.round(data.reduce((s, d) => s + Number(d.rhs), 0) / (total || 1));
+
+    document.getElementById("statsRow").innerHTML = `
+      <div class="stat"><div class="label">Segments Tracked</div><div class="value">${total}</div></div>
+      <div class="stat"><div class="label">Emergency</div><div class="value" style="color:#e5484d">${emergency}</div></div>
+      <div class="stat"><div class="label">Avg RHS</div><div class="value">${avgRhs}</div></div>
+    `;
+  }
+
+  function renderTable(data) {
+    document.getElementById("tableBody").innerHTML = data.map(d => `
+      <tr>
+        <td>${d.image_url
+          ? `<img src="${d.image_url}" class="thumb" alt="${d.defect_type}" onclick="openImageModal('${d.image_url}')" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className:'thumb thumb-empty', textContent:'✕'}))">`
+          : `<div class="thumb thumb-empty">—</div>`
+        }</td>
+        <td>${Number(d.lat).toFixed(4)}, ${Number(d.lng).toFixed(4)}</td>
+        <td>${d.defect_type}</td>
+        <td>
+          <span class="rhs-bar-track"><span class="rhs-bar-fill" style="width:${d.rhs}%; background:${rhsColor(d.rhs)}"></span></span>
+          ${d.rhs}
+        </td>
+        <td><span class="tag ${mpiClass(d.mpi)}">${d.mpi}</span></td>
+        <td>${d.timestamp}</td>
+      </tr>
+    `).join("");
+  }
+
+  let map, markerLayer;
+
+  function renderMap(data) {
+    if (!map) {
+      map = L.map('map').setView([28.6139, 77.2090], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+      }).addTo(map);
+      markerLayer = L.layerGroup().addTo(map);
+    }
+    markerLayer.clearLayers();
+    data.forEach(d => {
+      L.circleMarker([d.lat, d.lng], {
+        radius: 8,
+        color: rhsColor(d.rhs),
+        fillOpacity: 0.8
+      })
+      .bindPopup(`<b>${d.defect_type}</b><br>RHS: ${d.rhs} · ${d.mpi}`)
+      .addTo(markerLayer);
+    });
+  }
+
+  function renderAll(data) {
+    renderStats(data);
+    renderTable(data);
+    renderMap(data);
+  }
+
+  function openImageModal(url) {
+    document.getElementById("imageModalImg").src = url;
+    document.getElementById("imageModal").classList.add("open");
+  }
+
+  function closeImageModal() {
+    document.getElementById("imageModal").classList.remove("open");
+  }
+
+  function setConnected() {
+    document.getElementById("connectionDot").style.background = "#33c9a7";
+    document.getElementById("connectionText").textContent = "LIVE — CONNECTED TO FIREBASE";
+  }
+
+  renderAll(roadData);
+</script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBJwVcXndC1UeeVi2qWRSXV_spfe9CA-2w",
+    authDomain: "smartroaddx.firebaseapp.com",
+    databaseURL: "https://smartroaddx-default-rtdb.firebaseio.com",
+    projectId: "smartroaddx",
+    storageBucket: "smartroaddx.firebasestorage.app",
+    messagingSenderId: "1057871477001",
+    appId: "1:1057871477001:web:35cbed38c2b16a3a06bbd8"
+  };
+
+  if (firebaseConfig.apiKey && firebaseConfig.databaseURL) {
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const roadRef = ref(db, "roadSegments");
+
+    onValue(roadRef, (snapshot) => {
+      const data = snapshot.val() || {};
+      const liveData = Object.entries(data).map(([id, v]) => ({ id, ...v }));
+      if (liveData.length > 0) {
+        window.renderAll(liveData);
+        window.setConnected();
+      }
+    });
+  }
+</script>
+
+</body>
+</html>
